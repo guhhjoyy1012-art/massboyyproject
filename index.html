@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ruang Cerita - Bimbingan Konseling</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#FFF7ED;color:#333;padding-bottom:80px}
+header{background:#6D28D9;color:#fff;padding:20px;text-align:center;border-radius:0 0 22px 22px}
+header h1{font-size:23px} header p{font-size:13px;opacity:.9;margin-top:4px}
+.container{padding:14px;max-width:500px;margin:auto}
+.card{background:#fff;padding:16px;border-radius:16px;box-shadow:0 2px 12px rgba(0,0,0,.07);margin-bottom:14px}
+.card h3{color:#6D28D9;margin-bottom:8px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;margin-top:8px;font-size:14px}
+button.main{width:100%;background:#6D28D9;color:#fff;border:none;padding:13px;border-radius:12px;font-weight:bold;margin-top:10px;cursor:pointer}
+button.orange{background:#F97316} button.green{background:#16A34A} button.red{background:#DC2626} button.gray{background:#6B7280}
+.materi-item{padding:12px;border:1px solid #EDE9FE;border-radius:12px;margin-bottom:10px;cursor:pointer;background:#FAF5FF}
+.materi-item b{color:#6D28D9} .materi-item p{font-size:13px;color:#666;margin-top:3px}
+.materi-detail{font-size:14px;line-height:1.7;white-space:pre-line;background:#FFFBEB;padding:14px;border-radius:12px}
+.badge{font-size:11px;padding:4px 9px;border-radius:20px;font-weight:bold}
+.badge-baru{background:#FEE2E2;color:#B91C1C} .badge-proses{background:#FEF3C7;color:#92400E} .badge-selesai{background:#DCFCE7;color:#15803D}
+.konseling-card{border:1px solid #eee;border-radius:14px;padding:13px;margin-bottom:12px;background:#fff}
+.meta{font-size:12px;color:#888;margin:4px 0}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #eee;display:flex;max-width:500px;margin:auto;z-index:10}
+.nav button{flex:1;padding:11px 0;border:none;background:none;font-size:11px;cursor:pointer}
+.nav button.active{color:#6D28D9;font-weight:bold}
+.hidden{display:none} .stat{display:flex;gap:10px} .stat div{flex:1;background:#EDE9FE;padding:12px;border-radius:12px;text-align:center} .stat b{font-size:20px;color:#6D28D9} .stat span{font-size:11px}
+.lock{font-size:50px;text-align:center} .center{text-align:center}
+</style>
+</head>
+<body>
+<header><h1>💜 Ruang Cerita</h1><p>Bimbingan Konseling | Aman & Rahasia</p><p id="statusKoneksi" style="font-size:11px;margin-top:6px">● Menghubungkan...</p></header>
+<div class="container">
+<div id="page-home">
+  <div class="card"><h3>Halo, Selamat Datang 👋</h3><p style="font-size:14px;line-height:1.6">Kamu bisa baca materi BK, curhat lewat form konseling, dan semua curhatanmu hanya bisa dilihat oleh Guru BK yang punya akun.</p><button class="main" onclick="showPage('materi')">📚 Lihat Materi BK Lengkap</button><button class="main orange" onclick="showPage('konseling')">💬 Isi Form Konseling</button></div>
+  <div class="card"><h3>✨ Kenapa Ruang Cerita?</h3><p style="font-size:14px;line-height:1.7">✅ 100% Rahasia - Hanya Guru BK yang bisa buka Dashboard<br>✅ Bisa isi tanpa login<br>✅ Bisa pakai nama samaran kalau malu<br>✅ Guru BK bisa pantau & tindak lanjuti</p></div>
+</div>
+<div id="page-materi" class="hidden">
+  <div class="card"><h3>📚 Materi Bimbingan Konseling Lengkap</h3><p style="font-size:13px;color:#666">Klik salah satu materi untuk baca isi lengkapnya.</p><div id="listMateri"><p style="padding:10px">Memuat materi...</p></div></div>
+  <div id="detailMateri" class="card hidden"><h3 id="judulMateri"></h3><div id="isiMateri" class="materi-detail"></div><button class="main gray" onclick="tutupMateri()">← Kembali ke Daftar Materi</button></div>
+</div>
+<div id="page-konseling" class="hidden">
+  <div class="card"><h3>💬 Form Konseling Siswa</h3><p style="font-size:13px;color:#666;line-height:1.5">Form ini bisa diisi oleh SIAPA SAJA. Data langsung masuk ke Dashboard Guru BK dan TERKUNCI. Hanya Guru BK yang bisa membacanya.</p>
+    <input type="text" id="fNama" placeholder="Nama Lengkap / Nama Samaran *">
+    <select id="fKelas"><option value="">-- Pilih Kelas --</option><option>X - 1</option><option>X - 2</option><option>X - 3</option><option>X - 4</option><option>XI - 1</option><option>XI - 2</option><option>XI - 3</option><option>XI - 4</option><option>XII - 1</option><option>XII - 2</option><option>XII - 3</option><option>XII - 4</option><option>Alumni / Lainnya</option></select>
+    <select id="fKategori"><option>Masalah Belajar / Akademik</option><option>Masalah Keluarga</option><option>Pertemanan / Bullying / Perundungan</option><option>Cinta / Pacaran / Patah Hati</option><option>Cemas / Stres / Overthinking</option><option>Karir & Masa Depan / Jurusan Kuliah</option><option>Kedisiplinan / Kenakalan</option><option>Lainnya - Rahasia</option></select>
+    <select id="fUrgensi"><option value="Biasa - Bisa menunggu">🟢 Biasa - Bisa menunggu</option><option value="Segera - Butuh dibalas minggu ini">🟡 Segera - Butuh dibalas minggu ini</option><option value="DARURAT - Butuh bantuan sekarang">🔴 DARURAT - Butuh bantuan sekarang</option></select>
+    <select id="fCara"><option>Dipanggil ke Ruang BK</option><option>Chat WhatsApp Saja</option><option>Ketemu Tatap Muka (Janji)</option><option>Hanya Dibaca Saja, Tidak Perlu Dibalas</option></select>
+    <textarea id="fDeskripsi" rows="5" placeholder="Ceritakan masalahmu di sini selengkap-lengkapnya... *"></textarea>
+    <input type="text" id="fKontak" placeholder="No. WA / Kontak (Opsional)">
+    <label style="font-size:13px;display:block;margin-top:10px"><input type="checkbox" id="fSetuju" checked style="width:auto"> Saya setuju data ini hanya dibaca Guru BK dan dijaga kerahasiaannya</label>
+    <button class="main" onclick="kirimKonseling()">Kirim ke Guru BK 🔒</button>
+    <p id="hasilKirim" style="font-size:13px;margin-top:10px;color:green;line-height:1.5"></p>
+  </div>
+</div>
+<div id="page-dashboard" class="hidden">
+  <div id="loginBox" class="card"><div class="lock">🔒</div><h3 class="center">Dashboard Guru BK - Terkunci</h3><p class="center" style="font-size:13px;color:#666">Hanya Guru BK yang memiliki ID & Password yang bisa mengakses data konseling siswa.</p><input type="text" id="loginID" placeholder="ID Guru BK"><input type="password" id="loginPass" placeholder="Password"><button class="main" onclick="loginBK()">Masuk Dashboard</button><p id="loginError" style="color:red;font-size:13px;margin-top:8px;text-align:center"></p></div>
+  <div id="dashboardIsi" class="hidden">
+    <div class="card"><h3>📊 Dashboard Bimbingan Konseling</h3><p style="font-size:13px">Selamat datang, Guru BK. Data dari HP siswa mana pun muncul di sini otomatis.</p><div class="stat" style="margin-top:10px"><div><b id="statTotal">0</b><br><span>Total</span></div><div><b id="statBaru">0</b><br><span>Baru</span></div><div><b id="statSelesai">0</b><br><span>Selesai</span></div></div><input type="text" id="cariDashboard" placeholder="🔍 Cari nama / kelas..." oninput="renderDashboard()"><select id="filterStatus" onchange="renderDashboard()"><option value="Semua">Semua Status</option><option value="Baru Masuk">Baru Masuk</option><option value="Diproses">Diproses</option><option value="Selesai">Selesai</option></select><div style="display:flex;gap:8px"><button class="main green" style="flex:1" onclick="exportData()">⬇ Export Data</button><button class="main red" style="flex:1" onclick="logoutBK()">Keluar 🔒</button></div></div>
+    <div id="listDashboard"></div>
+  </div>
+</div>
+</div>
+<div class="nav"><button class="active" onclick="showPage('home',this)">🏠<br>Beranda</button><button onclick="showPage('materi',this)">📚<br>Materi BK</button><button onclick="showPage('konseling',this)">💬<br>Konseling</button><button onclick="showPage('dashboard',this)">🔒<br>Dashboard BK</button></div>
+<script>
+// ===== 1. CONFIG FIREBASE - GANTI DENGAN PUNYA KAMU =====
+const firebaseConfig = {
+  const firebaseConfig = {
+  apiKey: "AIzaSyAxxx...",
+  authDomain: "ruang-cerita-bk.firebaseapp.com",
+  databaseURL: "https://ruang-cerita-bk-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ruang-cerita-bk",
+  storageBucket: "ruang-cerita-bk.appspot.com",
+  messagingSenderId: "123456789",
+  appId: "1:123456:web:abc..."
+};
+};
+const ID_BK = "adminbk";
+const PASS_BK = "bk12345";
+
+// ===== 2. MATERI BK - DITARO DI ATAS, BIAR PASTI MUNCUL DULUAN =====
+const materi = [
+{judul:"1. Mengenal Diri Sendiri", ringkas:"Kelebihan, kekurangan, minat & bakat", isi:"APA ITU MENGENAL DIRI SENDIRI?\nMengenal diri adalah kemampuan memahami siapa kita: apa yang kita suka, apa kelebihan kita, apa kekurangan kita, dan apa yang membuat kita bahagia atau sedih.\n\nCARA MENGENAL DIRI:\n1. Tulis 5 kelebihan dan 5 kekuranganmu dengan jujur.\n2. Tanya ke 3 teman dekat: Menurut kamu, aku orangnya seperti apa?\n3. Catat kegiatan apa yang membuatmu lupa waktu (itu biasanya minatmu).\n4. Catat situasi apa yang membuatmu marah / sedih (itu pemicu emosimu).\n\nMANFAATNYA:\n- Tidak mudah ikut-ikutan teman\n- Lebih percaya diri saat memilih jurusan / karir\n- Lebih mudah mengendalikan emosi\n\nTUGAS REFLEKSI:\nTulis di buku: Aku adalah orang yang... lengkapi dengan 10 kalimat jujur."},
+{judul:"2. Cara Mengatasi Cemas & Stres", ringkas:"Teknik napas, manajemen waktu, overthinking", isi:"KENAPA KITA CEMAS?\nCemas itu normal. Otak kita memberi sinyal bahaya. Tapi kalau berlebihan, cemas bikin susah tidur, perut mual, jantung berdebar, dan susah fokus.\n\nTANDA STRES BERAT:\n- Susah tidur / tidur berlebihan\n- Hilang nafsu makan\n- Mudah marah, mudah menangis\n- Nilai turun drastis\n\nTEKNIK 4-7-8 (LAKUKAN SEKARANG):\n1. Tarik napas lewat hidung 4 detik\n2. Tahan napas 7 detik\n3. Buang napas lewat mulut 8 detik\n4. Ulangi 3x\n\nTEKNIK LAIN:\n- Tulis semua yang kamu pikirkan di kertas, lalu coret yang tidak bisa kamu kontrol.\n- Kurangi scroll HP 1 jam sebelum tidur.\n- Olahraga 15 menit: jalan kaki, stretching.\n- Cerita ke orang yang dipercaya. Jangan dipendam sendiri.\n\nKAPAN HARUS KE GURU BK?\nJika cemas sudah lebih dari 2 minggu dan mengganggu belajar / tidur, segera isi Form Konseling di aplikasi ini."},
+{judul:"3. Menghadapi Bullying & Perundungan", ringkas:"Cara melawan, melaporkan, dan memulihkan diri", isi:"APA ITU BULLYING?\nBullying adalah perilaku yang dilakukan berulang-ulang untuk menyakiti, merendahkan, atau membuat orang lain takut. Bisa berupa: ejekan fisik, nama julukan, dikucilkan, disebar gosip, hingga kekerasan fisik dan cyberbullying.\n\nINGAT 3 HAL PENTING:\n1. Bullying BUKAN salahmu. Yang salah adalah pelaku.\n2. Kamu TIDAK lemah kalau melaporkan. Melaporkan itu BERANI.\n3. Jangan balas dengan kekerasan. Itu akan memperpanjang masalah.\n\nYANG HARUS KAMU LAKUKAN:\n- Simpan bukti: screenshot chat, foto, tanggal kejadian.\n- Ceritakan ke Guru BK, Orang Tua, atau orang dewasa yang kamu percaya.\n- Jangan sendirian di tempat sepi. Cari teman yang aman.\n- Blokir akun yang mengganggumu di media sosial.\n\nJIKA KAMU MELIHAT TEMAN DIBULLY:\nJangan ikut tertawa. Jadilah Upstander: bela korban, ajak pergi dari situasi itu, dan laporkan ke Guru BK.\n\nKamu bisa melaporkan secara anonim lewat Form Konseling di aplikasi ini."},
+{judul:"4. Belajar Efektif & Manajemen Waktu", ringkas:"Pomodoro, jadwal belajar, lawan malas", isi:"KENAPA BELAJAR 3 JAM TAPI TIDAK MASUK?\nKarena belajar bukan soal lama, tapi soal FOKUS.\n\nMETODE POMODORO:\n- Belajar 25 menit FOKUS (HP silent)\n- Istirahat 5 menit\n- Ulangi 4x, lalu istirahat panjang 15-30 menit\n\nTIPS BELAJAR EFEKTIF:\n1. Jangan menghafal, tapi pahami dengan kata-katamu sendiri.\n2. Setelah baca, tutup buku dan coba jelaskan ke teman / ke diri sendiri.\n3. Kerjakan soal latihan, bukan hanya baca ulang catatan.\n4. Belajar di tempat yang sama setiap hari agar otak terbiasa fokus.\n\nJADWAL IDEAL PELAJAR:\n- Pagi: Pelajaran berat (Matematika, Fisika)\n- Siang: Tugas ringan / diskusi\n- Malam: Review 15 menit sebelum tidur\n\nLAWAN MALAS:\nGunakan aturan 2 menit: Kerjakan dulu 2 menit saja. Biasanya setelah mulai, kamu akan lanjut terus."},
+{judul:"5. Persiapan Karir & Pilihan Jurusan", ringkas:"IPA, IPS, SMK, kuliah, kerja", isi:"BINGUNG PILIH JURUSAN? WAJAR.\nBanyak siswa bingung. Jangan pilih jurusan karena ikut teman atau karena disuruh orang tua saja.\n\n3 PERTANYAAN PENTING:\n1. Apa yang aku SUKA? (Minat)\n2. Apa yang aku BISA? (Bakat / Kemampuan)\n3. Apa PELUANG kerjanya? (Realita)\n\nCARA RISET JURUSAN:\n- Cari di internet: Prospek kerja Jurusan X\n- Tanya ke kakak kelas / alumni yang sudah kuliah / kerja\n- Ikut tes minat bakat di sekolah\n- Coba magang / ikut webinar jurusan\n\nPILIHAN SETELAH LULUS:\n- Kuliah (Universitas / Politeknik)\n- SMK / Kursus Skill (Desain, Coding, Tata Boga, dll)\n- Langsung Kerja / Wirausaha\n- Gap Year yang terencana (bukan menganggur)\n\nINGAT: Tidak ada jurusan yang jelek. Yang ada adalah jurusan yang tidak cocok denganmu. Konsultasikan ke Guru BK lewat Form Konseling."},
+{judul:"6. Pacaran Sehat & Batasan Diri", ringkas:"Cinta remaja, cara bilang tidak, putus cinta", isi:"PACARAN DI USIA REMAJA BOLEH, TAPI...\nDi usia sekolah, tugas utamamu adalah belajar dan mengenal diri. Pacaran boleh jadi penyemangat, tapi jangan sampai merusak masa depanmu.\n\nCIRI PACARAN SEHAT:\n- Saling mendukung belajar, bukan saling mengekang\n- Boleh punya teman lain, tidak posesif\n- Tidak memaksa hal yang kamu tidak mau\n- Tidak mengancam kalau sayang, harus mau...\n\nCIRI PACARAN TIDAK SEHAT (RED FLAG):\n- Selalu cek HP pasangan, melarang berteman\n- Marah berlebihan, mengancam putus kalau tidak dituruti\n- Memaksa kirim foto / video pribadi\n- Membuatmu menjauh dari keluarga & teman\n\nJIKA PATAH HATI:\n- Wajar sedih. Beri waktu untuk bersedih, jangan pura-pura kuat.\n- Hapus / mute dulu media sosialnya sementara.\n- Sibukkan diri: olahraga, hobi, belajar.\n- Cerita ke teman / Guru BK. Jangan menyakiti diri sendiri.\n\nPRINSIP: Sayangilah dirimu dulu sebelum menyayangi orang lain."},
+{judul:"7. Etika Digital & Media Sosial", ringkas:"Jejak digital, hoaks, kecanduan HP", isi:"JEJAK DIGITAL TIDAK BISA DIHAPUS.\nApa yang kamu posting hari ini, bisa dilihat HRD / kampus 5 tahun lagi. Berpikirlah sebelum posting.\n\nATURAN EMAS MEDIA SOSIAL:\n1. Jangan posting saat emosi.\n2. Jangan sebar foto / data pribadi orang lain tanpa izin.\n3. Jangan menyebar hoaks. Cek dulu ke sumber resmi.\n4. Jangan bandingkan hidupmu dengan feed orang lain. Yang ditampilkan hanya yang bagus-bagusnya saja.\n\nTANDA KECANDUAN HP:\n- Bangun tidur langsung cek HP\n- Tidak bisa makan tanpa nonton HP\n- Cemas kalau HP tertinggal\n- Nilai turun karena scroll terus\n\nCARA DETOX:\n- Matikan notifikasi yang tidak penting\n- Gunakan fitur Screen Time / Digital Wellbeing\n- 1 jam sebelum tidur, HP ditaruh di luar kamar\n\nJika kamu jadi korban penyebaran foto / cyberbullying, segera lapor ke Guru BK dan simpan bukti."},
+{judul:"8. Keluarga & Komunikasi dengan Orang Tua", ringkas:"Cara ngomong ke orang tua tanpa berantem", isi:"KENAPA SERING BERANTEM DENGAN ORANG TUA?\nKarena cara komunikasi yang berbeda. Orang tua ingin melindungi, kamu ingin dimengerti. Keduanya benar, tapi caranya sering salah.\n\nCARA NGOMONG YANG BAIK:\n- Gunakan Aku merasa... bukan Kamu selalu...\n- Contoh SALAH: Mama tidak pernah ngertiin aku!\n- Contoh BENAR: Aku merasa sedih kalau dimarahin di depan teman. Boleh nggak kita ngomong berdua aja di rumah?\n\nCARA MENDENGARKAN:\n- Jangan potong pembicaraan.\n- Jangan main HP saat orang tua ngomong.\n- Ulangi dengan kata sendiri: Jadi maksud Mama...\n\nJIKA ORANG TUA BERCERAI / SERING BERTENGKAR:\n- Itu BUKAN salahmu.\n- Kamu berhak merasa sedih, marah, bingung.\n- Kamu tidak harus memilih pihak.\n- Ceritakan bebanmu ke Guru BK agar tidak kamu tanggung sendiri.\n\nKamu berharga, dan kamu berhak didengarkan di rumah maupun di sekolah."}
+];
+function tampilMateri(){
+  try{
+    var html = "";
+    for(var i=0;i<materi.length;i++){ html += '<div class="materi-item" onclick="bukaMateri('+i+')"><b>'+materi[i].judul+'</b><p>'+materi[i].ringkas+'</p><span style="font-size:12px;color:#F97316">Klik untuk baca lengkap →</span></div>'; }
+    document.getElementById('listMateri').innerHTML = html;
+  }catch(e){ document.getElementById('listMateri').innerHTML = "Gagal load materi: "+e.message; }
+}
+function bukaMateri(i){ document.getElementById('listMateri').style.display='none'; document.getElementById('detailMateri').classList.remove('hidden'); document.getElementById('judulMateri').innerText=materi[i].judul; document.getElementById('isiMateri').innerText=materi[i].isi; }
+function tutupMateri(){ document.getElementById('listMateri').style.display='block'; document.getElementById('detailMateri').classList.add('hidden'); }
+function showPage(p, btn){ ['home','materi','konseling','dashboard'].forEach(function(id){document.getElementById('page-'+id).classList.add('hidden')}); document.getElementById('page-'+p).classList.remove('hidden'); document.querySelectorAll('.nav button').forEach(function(b){b.classList.remove('active')}); if(btn) btn.classList.add('active'); }
+
+// ===== 3. FIREBASE - DIBUNGKUS TRY, JADI KALAU GAGAL MATERI TETAP JALAN =====
+var db = null; var refKonseling = null;
+try{
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  refKonseling = db.ref('konseling_bk');
+  db.ref('.info/connected').on('value', function(snap){ document.getElementById('statusKoneksi').innerText = snap.val() ? '● Online - Terhubung ke Server' : '● Offline - Cek Config Firebase'; });
+}catch(e){
+  document.getElementById('statusKoneksi').innerText = '● Materi Jalan, Firebase Belum Setting - Isi Config Dulu';
+  console.log("Firebase error:", e);
+}
+function kirimKonseling(){
+  var nama=document.getElementById('fNama').value.trim(); var kelas=document.getElementById('fKelas').value; var kategori=document.getElementById('fKategori').value; var urgensi=document.getElementById('fUrgensi').value; var cara=document.getElementById('fCara').value; var deskripsi=document.getElementById('fDeskripsi').value.trim(); var kontak=document.getElementById('fKontak').value.trim();
+  if(!nama||!kelas||!deskripsi){ alert('Wajib isi Nama, Kelas, dan Deskripsi ya!'); return; }
+  if(!document.getElementById('fSetuju').checked){ alert('Centang persetujuan dulu ya'); return; }
+  if(!refKonseling){ alert('Firebase belum setting! Ganti firebaseConfig dulu di kode. Materi tetap bisa dibaca, tapi konseling belum bisa terkirim.'); return; }
+  refKonseling.push({nama:nama,kelas:kelas,kategori:kategori,urgensi:urgensi,cara:cara,deskripsi:deskripsi,kontak:kontak,tanggal:new Date().toLocaleString('id-ID'),status:'Baru Masuk',catatan:'',timestamp:Date.now()})
+  .then(function(){ document.getElementById('hasilKirim').innerHTML='✅ <b>Berhasil terkirim ke Guru BK!</b><br>Terima kasih '+nama+' ('+kelas+'). Laporanmu sudah masuk ke Dashboard dan TERKUNCI.'; document.getElementById('fNama').value=''; document.getElementById('fDeskripsi').value=''; document.getElementById('fKontak').value=''; })
+  .catch(function(e){ alert('Gagal kirim! Cek config Firebase: '+e.message); });
+}
+var semuaData={};
+function loginBK(){
+  var id=document.getElementById('loginID').value.trim(); var pass=document.getElementById('loginPass').value.trim();
+  if(id===ID_BK && pass===PASS_BK){
+    if(!refKonseling){ alert('Firebase belum setting, dashboard belum bisa dibuka. Materi tetap jalan.'); return; }
+    document.getElementById('loginBox').classList.add('hidden'); document.getElementById('dashboardIsi').classList.remove('hidden'); refKonseling.orderByChild('timestamp').on('value', function(snap){ semuaData=snap.val()||{}; renderDashboard(); });
+  } else { document.getElementById('loginError').innerText='❌ ID atau Password salah!'; }
+}
+function logoutBK(){ if(refKonseling) refKonseling.off(); document.getElementById('loginBox').classList.remove('hidden'); document.getElementById('dashboardIsi').classList.add('hidden'); }
+function renderDashboard(){
+  var arr=Object.entries(semuaData).map(function(entry){ var o=entry[1]; o.key=entry[0]; return o; }).sort(function(a,b){return b.timestamp-a.timestamp});
+  document.getElementById('statTotal').innerText=arr.length; document.getElementById('statBaru').innerText=arr.filter(function(d){return d.status==='Baru Masuk'}).length; document.getElementById('statSelesai').innerText=arr.filter(function(d){return d.status==='Selesai'}).length;
+  var cari=(document.getElementById('cariDashboard').value||'').toLowerCase(); var filter=document.getElementById('filterStatus').value;
+  var filtered=arr.filter(function(d){ return (d.nama+d.kelas+d.kategori+d.deskripsi).toLowerCase().includes(cari) && (filter==='Semua'||d.status===filter); });
+  if(filtered.length===0){ document.getElementById('listDashboard').innerHTML='<div class="card center"><p>Belum ada laporan.<br><span style="font-size:13px;color:#888">Isi Form Konseling dari HP lain, data akan muncul di sini otomatis.</span></p></div>'; return; }
+  document.getElementById('listDashboard').innerHTML=filtered.map(function(d){ var warna=d.status==='Baru Masuk'?'badge-baru':d.status==='Diproses'?'badge-proses':'badge-selesai'; return '<div class="konseling-card"><div style="display:flex;justify-content:space-between"><b>'+d.nama+' - '+d.kelas+'</b><span class="badge '+warna+'">'+d.status+'</span></div><div class="meta">📅 '+d.tanggal+' | 📂 '+d.kategori+' | '+d.urgensi+' | Via: '+d.cara+' | WA: '+(d.kontak||'-')+'</div><div style="background:#FFFBEB;padding:10px;border-radius:10px;font-size:14px;line-height:1.6;margin:8px 0">\"'+d.deskripsi+'\"</div><div style="font-size:13px"><b>Catatan BK:</b> '+(d.catatan||'<i>Belum ada</i>')+'</div><input type="text" id="catat-'+d.key+'" value="'+(d.catatan||'')+'" placeholder="Tulis catatan..."><div style="display:flex;gap:8px"><button class="main green" style="flex:1" onclick="ubahStatus(\''+d.key+'\',\'Diproses\')">Diproses</button><button class="main" style="flex:1" onclick="ubahStatus(\''+d.key+'\',\'Selesai\')">Selesai ✅</button><button class="main red" style="flex:1" onclick="hapusData(\''+d.key+'\')">Hapus</button></div><button class="main gray" onclick="simpanCatatan(\''+d.key+'\')">Simpan Catatan</button></div>'; }).join('');
+}
+function simpanCatatan(key){ var val=document.getElementById('catat-'+key).value; db.ref('konseling_bk/'+key).update({catatan:val}).then(function(){alert('Catatan tersimpan!')}); }
+function ubahStatus(key,status){ db.ref('konseling_bk/'+key).update({status:status}); }
+function hapusData(key){ if(confirm('Hapus laporan ini?')) db.ref('konseling_bk/'+key).remove(); }
+function exportData(){ var arr=Object.values(semuaData); var teks="LAPORAN KONSELING - RUANG CERITA\n\n"+arr.map(function(d,i){return (i+1)+'. '+d.nama+' - '+d.kelas+' - '+d.tanggal+'\nKategori: '+d.kategori+'\nStatus: '+d.status+'\nDeskripsi: '+d.deskripsi+'\nCatatan: '+d.catatan+'\n---'}).join('\n'); navigator.clipboard.writeText(teks).then(function(){alert('Data berhasil disalin!')}); }
+// ===== PANGGIL MATERI DI PALING AKHIR, SETELAH SEMUA FUNGSI SIAP =====
+tampilMateri();
+</script>
+</body>
+</html>
